@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>DCM — DC Data Model v2</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Segoe UI', Arial, sans-serif; background: #f0f2f8; color: #1a1a1a; overflow: hidden; }
+
+/* TOOLBAR */
+.toolbar { position: fixed; top: 12px; left: 16px; z-index: 300; display: flex; gap: 8px; align-items: center; }
+.toolbar h1 { font-size: 13px; font-weight: 800; color: #1e3a8a; background: #fff; padding: 6px 14px; border-radius: 8px; border: 1.5px solid #bfdbfe; }
+.btn { padding: 6px 12px; border: none; border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; background: #f0f0f0; color: #555; }
+.btn:hover { opacity: 0.8; }
+
+/* LEGEND */
+.legend { position: fixed; top: 12px; right: 16px; z-index: 300; background: #fff; border: 1.5px solid #e0e0e0; border-radius: 10px; padding: 10px 14px; font-size: 10.5px; }
+.legend h4 { font-size: 11px; font-weight: 800; color: #374151; margin-bottom: 6px; }
+.leg-item { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.leg-dot { width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0; }
+
+/* CANVAS */
+#canvas { width: 100vw; height: 100vh; overflow: hidden; cursor: grab; user-select: none; }
+#canvas.drag { cursor: grabbing; }
+#world { position: absolute; top: 0; left: 0; transform-origin: 0 0; width: 2200px; height: 1600px; }
+
+/* DOMAIN CARDS */
+.domain { position: absolute; border-radius: 12px; border: 2px solid; padding: 12px; }
+.domain-title { font-size: 12px; font-weight: 800; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
+.domain-num { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 20px; }
+
+/* ENTITY BOXES */
+.entity { border-radius: 8px; padding: 8px 12px; margin-bottom: 6px; cursor: pointer; border: 1.5px solid transparent; transition: transform 0.1s, filter 0.1s; }
+.entity:hover { transform: translateY(-1px); filter: brightness(0.95); }
+.entity-name { font-size: 11.5px; font-weight: 700; }
+.entity-sub { font-size: 10px; color: #6b7280; margin-top: 2px; }
+.entity-sub .hl { font-weight: 800; color: #1a1a1a; }
+.p-field code.hl { background: #fef3c7; border: 1px solid #f59e0b; font-weight: 700; }
+
+/* DOMAIN COLORS */
+.d1 { background: #fef9ee; border-color: #f59e0b; }
+.d1 .domain-num { background: #fef3c7; color: #92400e; }
+.d1 .entity { background: #fffbeb; border-color: #fde68a; }
+
+.d2 { background: #eff6ff; border-color: #3b82f6; }
+.d2 .domain-num { background: #dbeafe; color: #1e40af; }
+.d2 .entity { background: #f0f9ff; border-color: #bae6fd; }
+
+.d3 { background: #f0fdf4; border-color: #16a34a; }
+.d3 .domain-num { background: #dcfce7; color: #14532d; }
+.d3 .entity { background: #f0fdf4; border-color: #bbf7d0; }
+
+.d4 { background: #fdf4ff; border-color: #a855f7; }
+.d4 .domain-num { background: #f3e8ff; color: #6b21a8; }
+.d4 .entity { background: #faf5ff; border-color: #e9d5ff; }
+
+.d5 { background: #fff7ed; border-color: #ea580c; }
+.d5 .domain-num { background: #ffedd5; color: #7c2d12; }
+.d5 .entity { background: #fff7ed; border-color: #fed7aa; }
+
+.d6 { background: #fef2f2; border-color: #ef4444; }
+.d6 .domain-num { background: #fee2e2; color: #7f1d1d; }
+.d6 .entity { background: #fff5f5; border-color: #fecaca; }
+
+.d7 { background: #f0fdfa; border-color: #0d9488; }
+.d7 .domain-num { background: #ccfbf1; color: #134e4a; }
+.d7 .entity { background: #f0fdfa; border-color: #99f6e4; }
+
+.d8 { background: #f8f7ff; border-color: #6366f1; }
+.d8 .domain-num { background: #e0e7ff; color: #312e81; }
+.d8 .entity { background: #f5f3ff; border-color: #c7d2fe; }
+
+/* EXTERNAL SYSTEMS */
+.ext { position: absolute; border-radius: 10px; border: 2px dashed #94a3b8; background: #f8fafc; padding: 10px 14px; }
+.ext-title { font-size: 11px; font-weight: 700; color: #64748b; }
+.ext-sub { font-size: 10px; color: #94a3b8; margin-top: 3px; }
+
+/* SVG arrows */
+#arrows { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
+
+/* POPUP */
+#popup { display: none; position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); background: #fff; border: 1.5px solid #e0e0e0; border-radius: 12px; box-shadow: 0 8px 32px rgba(0,0,0,0.16); width: 400px; max-height: 80vh; overflow-y: auto; z-index: 400; padding: 20px 22px 18px; }
+.p-close { position: absolute; top: 12px; right: 14px; background: none; border: none; font-size: 20px; cursor: pointer; color: #888; }
+.p-domain { font-size: 10px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #888; margin-bottom: 4px; }
+.p-name { font-size: 18px; font-weight: 800; margin-bottom: 10px; }
+.p-desc { background: #f8faff; border-left: 3px solid #2563eb; padding: 8px 12px; border-radius: 0 6px 6px 0; font-size: 13px; color: #333; margin-bottom: 12px; line-height: 1.6; }
+.p-fields-lbl { font-size: 10px; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: 1px; margin: 10px 0 6px; }
+.p-field { display: flex; gap: 8px; margin-bottom: 5px; font-size: 12px; line-height: 1.6; }
+.p-field code { background: #f1f5f9; padding: 1px 6px; border-radius: 4px; font-size: 11px; color: #0f172a; font-family: monospace; flex-shrink: 0; }
+.p-field span { color: #555; }
+.p-rel { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f0f0f0; font-size: 11px; color: #64748b; }
+.p-rel strong { color: #1e3a8a; }
+#dom-popup b { font-weight:800; color:#111827; }
+#dom-popup em { color:#dc2626; font-style:normal; font-weight:700; }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1>🗄️ DCM — DC Data Model v3.6</h1>
+  <button class="btn" onclick="resetView()">↺ Reset</button>
+</div>
+
+<div class="legend">
+  <h4>8 Data Domains</h4>
+  <div class="leg-item"><div class="leg-dot" style="background:#f59e0b"></div> D1 · DC Profile</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#3b82f6"></div> D2 · Role Assignment</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#16a34a"></div> D3 · Capability (DEPTH)</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#a855f7"></div> D4 · SOA-FCPL</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#ea580c"></div> D5 · Certifications</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#ef4444"></div> D6 · Performance</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#0d9488"></div> D7 · KH Assignments</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#6366f1"></div> D8 · Training + L-OD</div>
+  <div class="leg-item"><div class="leg-dot" style="background:#94a3b8;border-radius:50%"></div> External systems</div>
+  <button onclick="document.getElementById('dep-map').style.display='block'" style="
+    width:100%;margin-top:10px;background:#1e3a8a;color:#fff;border:none;border-radius:8px;
+    padding:7px 0;font-size:11px;font-weight:700;cursor:pointer;
+    font-family:'Segoe UI',Arial,sans-serif;letter-spacing:0.3px;
+  ">📊 Dependency Map</button>
+</div>
+
+<div id="canvas">
+<div id="world">
+<svg id="arrows" width="2200" height="1600"></svg>
+
+<!-- D1: DC Profile -->
+<div class="domain d1" style="left:40px;top:80px;width:280px"
+  id="dom1" onclick="showDom(1, event)" style="cursor:pointer">
+  <div class="domain-title">
+    <span class="domain-num" onclick="showDom(1)" style="cursor:pointer;user-select:none;white-space:nowrap;display:inline-block;" title="Click để xem Domain 1">D1&thinsp;ℹ</span>
+    DC Profile<div style="font-size:9px;font-weight:500;color:#9ca3af;margin-top:2px;font-style:normal;">← HR System</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('DCMember')"
+    data-domain="D1 · DC Profile"
+    data-name="DCMember"
+    data-desc="Hồ sơ gốc của DC — ai là ai, làm ở đâu, trạng thái hiện tại (đang làm / nghỉ / đã nghỉ). Mỗi DC chỉ có đúng 1 hồ sơ. Mọi dữ liệu khác đều xoay quanh record này."
+    data-fields="dcId:Primary key · UUID|employeeNumber:Mã nhân viên HR|fullName:Họ tên đầy đủ|dateOfBirth:Ngày sinh|status:ACTIVE / ON_LEAVE / TERMINATED|currentBranchId:FK → Branch"
+    data-rel="→ RoleAssignment (D2) · → TeamCapability (D3) · Snapshot vào TXM khi giao dịch">
+    <div class="entity-name">DCMember</div>
+    <div class="entity-sub">dcId · employeeNumber · status</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('EmploymentRecord')"
+    data-domain="D1 · DC Profile"
+    data-name="EmploymentRecord"
+    data-desc="Nhật ký lịch sử nhân sự — mỗi lần DC có thay đổi lớn (vào cty, đổi vị trí, chuyển chi nhánh, nghỉ việc) đều tạo 1 record mới ở đây. Không được xóa hay sửa — giữ ít nhất 10 năm làm bằng chứng pháp lý."
+    data-fields="eventType:ONBOARD / ROLE_CHANGE / BRANCH_TRANSFER / OFFBOARD|effectiveDate:Ngày hiệu lực|fromRoleId:Role cũ|toRoleId:Role mới|bandDAtTransition:Band D tại thời điểm chuyển|evidenceRefs:Mã bằng chứng đính kèm|notes:Ghi chú"
+    data-rel="← DCMember (dcId) · Immutable — lưu tối thiểu 10 năm">
+    <div class="entity-name">EmploymentRecord</div>
+    <div class="entity-sub">eventType · effectiveDate · immutable</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('ContactInfo')"
+    data-domain="D1 · DC Profile"
+    data-name="ContactInfo"
+    data-desc="Thông tin liên lạc chính thức của DC — dùng để routing notification và audit trail."
+    data-fields="workEmail:Email công ty|phone:Điện thoại|preferredCommChannel:ESB / Email / Phone"
+    data-rel="← DCMember (dcId)">
+    <div class="entity-name">ContactInfo</div>
+    <div class="entity-sub">workEmail · preferredCommChannel</div>
+  </div>
+</div>
+
+<!-- D2: Role Assignment -->
+<div class="domain d2" style="left:360px;top:80px;width:290px" id="dom2" onclick="showDom(2, event)" style="cursor:pointer">
+  <div class="domain-title">
+    <span class="domain-num" onclick="showDom(2)" style="cursor:pointer;user-select:none;white-space:nowrap;display:inline-block;" title="Click để xem Domain 2">D2&thinsp;ℹ</span>
+    Role Assignment<div style="font-size:9px;font-weight:500;color:#9ca3af;margin-top:2px;font-style:normal;">← HR System · ESB</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('RoleAssignment')"
+    data-domain="D2 · Role Assignment"
+    data-name="RoleAssignment"
+    data-desc="Vị trí hiện tại của DC: đang làm role gì, thuộc đội nào, báo cáo cho ai. Hệ thống nhìn vào đây để biết DC được phép làm gì. Khi DC đổi vị trí → RoleAssignment cập nhật, lịch sử cũ lưu vào RoleHistory."
+    data-fields="dcId:FK → DCMember|currentRoleId:CA / iCA / WA / CSA-MGTV / CSA-ISA / CSA-PM / AE / AME / SSE / CSO / CSE / BM / SU / CDO / Head-VCO|caSubTrack:SECURITIES / IPA_LIVING / BOTH — chỉ CA mới có, KPI gate riêng từng sub-track|careerStage:ENTRY / ADVISORY / SPECIALIST / MANAGEMENT|employmentType:FULLTIME / INDEPENDENT (iCA)|investmentTrack:VNDTrade / VNDSIP / VNDWealth / ALL|gtmVcoMode:GTM / VCO / BOTH|currentUnitId:Sales Unit|reportsToDcId:SU quản lý trực tiếp|matrixReportToDcId:Head VCO (matrix reporting)|jdTrack:CA / CSA / MGCC / Management|odFunctions:CC / AC / PC / L-OD (multi-value)"
+    data-rel="→ D3 TeamCapability · → D4 SOA-FCPL · → D7 KHAssignment">
+    <div class="entity-name">RoleAssignment</div>
+    <div class="entity-sub">currentRoleId · jdTrack · odFunctions</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('RoleHistory')"
+    data-domain="D2 · Role Assignment"
+    data-name="RoleHistory"
+    data-desc="Versioning log — sinh ra mỗi khi DC thay đổi role. Không overwrite RoleAssignment cũ, tạo record mới."
+    data-fields="fromRoleId:Role cũ|toRoleId:Role mới|transitionType:FORK / LATERAL / PROMOTION / DEMOTION|justification:Lý do|bandDAtTransition:Band D lúc chuyển|evidenceRefs:Bằng chứng DEPTH kèm theo"
+    data-rel="← DCMember · Paired với EmploymentRecord (D1)">
+    <div class="entity-name">RoleHistory</div>
+    <div class="entity-sub">transitionType · bandDAtTransition</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('ReportingChain')"
+    data-domain="D2 · Role Assignment"
+    data-name="ReportingChain"
+    data-desc="Sơ đồ báo cáo toàn tổ chức — dùng để tính HH chuỗi Management và routing SBI-R coaching."
+    data-fields="subordinateDcId:DC cấp dưới|supervisorDcId:DC cấp trên|reportingType:LINE / MATRIX|depth:Số cấp cách nhau (tối đa 2 cho HH)"
+    data-rel="Dùng bởi TXM (tính HH chuỗi) · Dùng bởi ESB (routing coaching log)">
+    <div class="entity-name">ReportingChain</div>
+    <div class="entity-sub">subordinate · supervisor · depth</div>
+  </div>
+</div>
+
+<!-- D3: Capability -->
+<div class="domain d3" style="left:40px;top:430px;width:290px" id="dom3" onclick="showDom(3, event)" style="cursor:pointer">
+  <div class="domain-title">
+    <span class="domain-num" onclick="showDom(3)" style="cursor:pointer;user-select:none;white-space:nowrap;display:inline-block;" title="Click để xem Domain 3">D3&thinsp;ℹ</span>
+    Capability · Team-DEPTH<div style="font-size:9px;font-weight:500;color:#9ca3af;margin-top:2px;font-style:normal;">← ESB · DEPTH Engine</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('TeamCapability')"
+    data-domain="D3 · Capability"
+    data-name="TeamCapability"
+    data-desc="Bảng điểm năng lực DC. BMI đo hành xử (M1→M5) — DC có kỷ luật và cư xử đúng chuẩn nghề không. ICM đo chuyên môn (L1→L5) — DC biết và làm được gì. Kết hợp hai chiều → Band D (D1→D5) là cấp bậc tổng thể, quyết định DC được phép làm gì và serve KH nào."
+    data-fields="currentBandDId:D1→D5 — output tổng hợp DEPTH|bmiScore:Điểm BMI theo thang M1→M5 (Maturity: Nền + Nếp)|bmiStage:M1 / M2 / M3 / M4 / M5|icmScore:MIN(sc_rank, dc_rank) theo thang L1→L5|icmLevel:L1 / L2 / L3 / L4 / L5|compositeScore:DEPTH composite — BMI + ICM → Band D|qualLevelCC:L1/L2/L3 cho function CC|qualLevelAC:L1/L2/L3 cho function AC|qualLevelPC:L1/L2/L3 cho function PC|lastReviewDate:Ngày review chính thức gần nhất"
+    data-rel="→ SOA-FCPL (D4) · → KHAssignment (D7) · Snapshot vào TXM">
+    <div class="entity-name">TeamCapability</div>
+    <div class="entity-sub">bandD · bmiScore · icmScore · qualLevel</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('DEPTHEvidence')"
+    data-domain="D3 · Capability"
+    data-name="DEPTHEvidence"
+    data-desc="Bằng chứng năng lực thu từ nhiều nguồn: đồng nghiệp đánh giá 360°, sổ coaching SBI-R của SU, kết quả audit, NPS KH, chứng chỉ nghề. Phải duy trì bền vững ít nhất 2 quý mới được xét thăng Band D — không thể dùng 1 con số doanh số để lên cấp."
+    data-fields="sourceType:PEER_360 / SBI_R_LOG / AUDIT / NPS / CERT / CASE_STUDY|dimensionAffected:BMI_NEN / BMI_NEP / ICM_SC / ICM_DC|scale:BMI evidence → M1–M5 · ICM evidence → L1–L5|evidenceValue:Giá trị thực (điểm, pass/fail, số...)|collectedAt:Timestamp|collectedBy:dcId của người thu thập"
+    data-rel="→ TeamCapability (aggregate) · ← ESB (nguồn chính)">
+    <div class="entity-name">DEPTHEvidence</div>
+    <div class="entity-sub">sourceType · dimensionAffected · multi-source</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('SkillProgression')"
+    data-domain="D3 · Capability"
+    data-name="SkillProgression"
+    data-desc="Track từng kỹ năng cụ thể theo Compass Level L1–L5. Khác Band D — đây là chiều sâu per-skill, không phải maturity tổng thể."
+    data-fields="skillCategory:Hiểu Biết / Hành Động / Kết Nối / Giá Trị|currentLevel:L1–L5|targetLevel:L1–L5|progressNotes:Ghi chú tiến độ"
+    data-rel="← DCMember · Tương ứng DGo Compass 4 La Bàn">
+    <div class="entity-name">SkillProgression</div>
+    <div class="entity-sub">skillCategory · currentLevel L1–L5</div>
+  </div>
+</div>
+
+<!-- D4: SOA-FCPL -->
+<div class="domain d4" style="left:370px;top:430px;width:290px" id="dom4" onclick="showDom(4, event)" style="cursor:pointer">
+  <div class="domain-title">
+    <span class="domain-num" onclick="showDom(4)" style="cursor:pointer;user-select:none;white-space:nowrap;display:inline-block;" title="Click để xem Domain 4">D4&thinsp;ℹ</span>
+    SOA-FCPL · Authority<div style="font-size:9px;font-weight:500;color:#9ca3af;margin-top:2px;font-style:normal;">← DCM (auto-calc)</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('SOAFCPL')"
+    data-domain="D4 · SOA-FCPL"
+    data-name="SOAFCPL"
+    data-desc="'Giấy phép hành nghề' của DC: được xử lý tối đa bao nhiêu tiền (F), được serve phân khúc KH nào (C), được tư vấn sản phẩm gì (P), được đào tạo ai (L). Mỗi khi KH muốn giao dịch, hệ thống tự check bảng này trong 50ms — vượt giới hạn là bị chặn ngay, DC không nhận được hoa hồng."
+    data-fields="soaFTier:Hạn mức tài chính (transactionCapMax, aumPortfolioCap)|soaCTier:Phân khúc KH: MASS / AFFLUENT / HNW / INSTITUTIONAL|soaPTier:Sản phẩm: SINGLE / MULTI / CROSS_LINE / CROSS_FOUNDATION|soaLTier:L1–L5 (learning authority)|transactionCapMax:Giá trị giao dịch tối đa (VND)|aumPortfolioCap:AUM tối đa được quản lý"
+    data-rel="← TeamCapability (D3, trigger expand) · → TXM Pre-Trade G2/G3 check">
+    <div class="entity-name">SOAFCPL</div>
+    <div class="entity-sub">soaF · soaC · soaP · soaL · static limits</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('SOAExpansionHistory')"
+    data-domain="D4 · SOA-FCPL"
+    data-name="SOAExpansionHistory"
+    data-desc="Log mỗi lần SOA được mở rộng — dùng để audit và trace ngược khi có vi phạm."
+    data-fields="expandedAt:Timestamp|expandedBy:dcId người duyệt|fromTier:Tier cũ|toTier:Tier mới|evidenceRef:Bằng chứng DEPTH dẫn đến expansion"
+    data-rel="← SOAFCPL · Immutable audit log">
+    <div class="entity-name">SOAExpansionHistory</div>
+    <div class="entity-sub">fromTier → toTier · evidenceRef</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('CapacityLog')"
+    data-domain="D4 · SOA-FCPL"
+    data-name="CapacityLog"
+    data-desc="Đồng hồ đo tải của DC: đang ôm bao nhiêu KH, tổng AUM quản lý là bao nhiêu, đang 'đầy' chưa. Cập nhật tự động mỗi khi KH được giao hoặc chuyển. NAC Engine nhìn vào đây để quyết định có nên giao thêm KH cho DC này không."
+    data-fields="currentKHCount:Số KH đang phục vụ|aumUnderManagement:AUM hiện tại (VND)|utilizationPercent:% sức chứa đã dùng|lastUpdatedAt:Timestamp cập nhật gần nhất"
+    data-rel="← KHAssignment (D7, trigger update) · Dùng bởi NAC Engine (routing)">
+    <div class="entity-name">CapacityLog</div>
+    <div class="entity-sub">currentKHCount · utilization% · dynamic</div>
+  </div>
+</div>
+
+<!-- D5: Certifications -->
+<div class="domain d5" style="left:700px;top:80px;width:270px" id="dom5" onclick="showDom(5, event)" style="cursor:pointer">
+  <div class="domain-title">
+    <span class="domain-num" onclick="showDom(5)" style="cursor:pointer;user-select:none;white-space:nowrap;display:inline-block;" title="Click để xem Domain 5">D5&thinsp;ℹ</span>
+    Certifications<div style="font-size:9px;font-weight:500;color:#9ca3af;margin-top:2px;font-style:normal;">← <i>HR System</i></div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('Certification')"
+    data-domain="D5 · Certifications"
+    data-name="Certification"
+    data-desc="Chứng chỉ chuyên môn và pháp lý của DC — là input bắt buộc cho ICM scoring và một số SOA-P expansion."
+    data-fields="certType:CFA / CFP / CMT / CHỨNG_CHỈ_MG / CHỨNG_CHỈ_TV / INTERNAL|achievedDate:Ngày đạt|expiryDate:Ngày hết hạn (null nếu vĩnh viễn)|productScopeUnlocked:Sản phẩm được tư vấn thêm sau cert này|isActive:boolean"
+    data-rel="→ ICM scoring (D3) · → SOA-P expansion (D4)">
+    <div class="entity-name">Certification</div>
+    <div class="entity-sub">certType · expiryDate · productScopeUnlocked</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('CertRequirement')"
+    data-domain="D5 · Certifications"
+    data-name="CertRequirement"
+    data-desc="Định nghĩa prerequisites cho từng cert — dùng để hệ thống tự check DC có đủ điều kiện thi chưa."
+    data-fields="certType:Loại chứng chỉ|prerequisites:Cert / Band D / experience phải có trước|validityPeriod:Thời hạn hiệu lực (tháng)|renewalRequired:Cần renew không"
+    data-rel="Reference data — static">
+    <div class="entity-name">CertRequirement</div>
+    <div class="entity-sub">prerequisites · validityPeriod</div>
+  </div>
+</div>
+
+<!-- D6: Performance -->
+<div class="domain d6" style="left:700px;top:330px;width:280px" id="dom6" onclick="showDom(6, event)" style="cursor:pointer">
+  <div class="domain-title">
+    <span class="domain-num" onclick="showDom(6)" style="cursor:pointer;user-select:none;white-space:nowrap;display:inline-block;" title="Click để xem Domain 6">D6&thinsp;ℹ</span>
+    Performance<div style="font-size:9px;font-weight:500;color:#9ca3af;margin-top:2px;font-style:normal;">← TXM · ESB</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('PerformanceRecord')"
+    data-domain="D6 · Performance"
+    data-name="PerformanceRecord"
+    data-desc="Bảng tổng kết hiệu suất DC theo kỳ. Dữ liệu đổ vào từ 2 nguồn: TXM (giao dịch thực tế) và ESB (hành vi log). Muốn nhận đủ hoa hồng, DC phải pass Quality Gate G4: NPS đủ + audit sạch + Suitability đúng + SOA không vượt — 4 tiêu chí nhân nhau, thiếu 1 là mất hết."
+    data-fields="periodType:MONTHLY / QUARTERLY / ANNUAL|odFunctionPerformance:Score theo CC/AC/PC|slaAdherenceRate:% SLA đạt|khRetentionRate:% KH giữ lại|qualityGateStatus:G1/G2/G3/G4 pass|npsAvg:NPS trung bình kỳ|compensationCalculated:Lương tính được kỳ này"
+    data-rel="← TXM (post-trade feed) · ← ESB (behavior) · → Compensation engine">
+    <div class="entity-name">PerformanceRecord</div>
+    <div class="entity-sub">KPI · qualityGate · compensation</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('CompensationBreakdown')"
+    data-domain="D6 · Performance"
+    data-name="CompensationBreakdown"
+    data-desc="Chi tiết từng stream thu nhập của DC trong kỳ. CSA có 4 stream riêng biệt (Band M + delivery HĐ + AC bonus + upsales). CA có 2 sub-track riêng. AE/AME có conversion bonus. Tách ra để audit và tính lương minh bạch."
+    data-fields="dcId:FK → DCMember|periodEnd:Ngày kết thúc kỳ|bandMBase:Lương sàn Band M (CSA only · M3=25tr / M4=35tr / M5=55tr / M6=85tr)|ccCommission:10% TOI từ CC activity|pcDeliveryCommission:% phí HĐ tư vấn (CSA · PC role)|acBonus:Bonus per AC qualification active (AE/AME)|nacConversionBonus:3-30tr/KH khi AE/AME convert NAC→ký HĐ (AE/AME only)|qualityCoef:0–1.2 · nhân vào toàn bộ variable|totalCompensation:Tổng thu nhập kỳ"
+    data-rel="← PerformanceRecord · ← TXM (TOI data) · → Payroll system">
+    <div class="nbox"><div class="entity-name">CompensationBreakdown</div><div class="entity-sub"><span class="hl">bandM</span> · ccCommission · <span class="hl">qualityCoef</span></div></div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('NPSAggregate')"
+    data-domain="D6 · Performance"
+    data-name="NPSAggregate"
+    data-desc="Điểm hài lòng của KH với DC (NPS), tổng hợp theo kỳ. NPS thấp → Quality_coef thấp → lương giảm. Đồng thời cũng là bằng chứng hành vi (BMI) để xét thăng Band D. Nói đơn giản: KH không hài lòng → DC không được thưởng và khó lên cấp."
+    data-fields="averageNPS:Điểm NPS trung bình (thang -100 đến 100)|promoterPercent:% KH promoter|detractorPercent:% KH detractor|sampleSize:Số KH được khảo sát|periodEnd:Ngày kết thúc kỳ"
+    data-rel="→ Quality_coef (nhân vào lương) · → DEPTHEvidence (D3, BMI input)">
+    <div class="entity-name">NPSAggregate</div>
+    <div class="entity-sub">averageNPS · promoterPct · quality_coef input</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('AuditFinding')"
+    data-domain="D6 · Performance"
+    data-name="AuditFinding"
+    data-desc="Kết quả kiểm toán định kỳ — kiểm tra DC có tư vấn đúng quy tắc, bán đúng sản phẩm phù hợp KH không. Nếu bị lỗi nặng (Major) → hệ số lương = 0, tức mất toàn bộ hoa hồng kỳ đó dù doanh số có cao đến đâu."
+    data-fields="severity:MINOR / MAJOR / CRITICAL|findingType:SUITABILITY / SOA_BREACH / BEHAVIOR|description:Mô tả vi phạm|remediationStatus:OPEN / IN_PROGRESS / RESOLVED|resolvedAt:Ngày giải quyết xong"
+    data-rel="→ Quality_coef (MAJOR → coef=0) · → DEPTHEvidence (BMI_NEN input)">
+    <div class="entity-name">AuditFinding</div>
+    <div class="entity-sub">severity · MAJOR → Quality_coef=0</div>
+  </div>
+</div>
+
+<!-- D7: KH Assignments -->
+<div class="domain d7" style="left:40px;top:820px;width:290px" id="dom7" onclick="showDom(7, event)" style="cursor:pointer">
+  <div class="domain-title">
+    <span class="domain-num" onclick="showDom(7)" style="cursor:pointer;user-select:none;white-space:nowrap;display:inline-block;" title="Click để xem Domain 7">D7&thinsp;ℹ</span>
+    KH Assignments<div style="font-size:9px;font-weight:500;color:#9ca3af;margin-top:2px;font-style:normal;">← DCM · <i>NAC Engine</i> · <i>CRS Engine</i></div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('NACTriggerLog')"
+    data-domain="D7 · KH Assignments"
+    data-name="NACTriggerLog"
+    data-desc="Log các tín hiệu hệ thống phát hiện KH cần chú ý đặc biệt (NAC = Need Attention Care). Hệ thống tự detect từ TXM và CMS, không cần DC tự báo. Trigger này dẫn đến việc assign AC cho KH."
+    data-fields="triggerId:Primary key|customerId:FK → CMS|triggerType:LIFE_EVENT / MARKET_SIGNAL / BEHAVIOR_ANOMALY / CAPACITY / RISK / MILESTONE (6 loại)|triggerDetail:Mô tả cụ thể tín hiệu|detectedAt:Timestamp auto-detect|assignedAcDcId:AE/AME được gán xử lý|status:OPEN / ASSIGNED / RESOLVED|resolvedAt:Timestamp"
+    data-rel="← NAC Engine (auto-detect từ TXM+CMS) · → KHAssignment (gán AC) · → PerformanceRecord (conversion bonus AE/AME)">
+    <div class="nbox"><div class="entity-name">NACTriggerLog</div><div class="entity-sub"><span class="hl">triggerType</span> · <i>NAC Engine</i> · → AC assign</div></div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('KHAssignment')"
+    data-domain="D7 · KH Assignments"
+    data-name="KHAssignment"
+    data-desc="Ai đang chăm sóc KH nào, với vai trò gì (CC chính / AC giám sát / PC tư vấn chuyên sâu). Quy tắc cứng: người giám sát tài khoản (AC) phải đến từ đơn vị khác với người tư vấn chính — tránh xung đột lợi ích (Separation of Duty)."
+    data-fields="customerId:FK → CMS (CustomerID)|dcId:FK → DCMember|assignmentRole:CC / AC / PC|servicePackageId:DA / DCA / DSA|assignedAt:Ngày bắt đầu|status:ACTIVE / TRANSFERRED / CLOSED|sodCheck:Separation of Duty validated (boolean)"
+    data-rel="← RoleAssignment (D2) · ← CapacityLog (D4) · → CMS (KH side)">
+    <div class="entity-name">KHAssignment</div>
+    <div class="entity-sub">CC/AC/PC · SoD rule · servicePackage</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('CapacityTracking')"
+    data-domain="D7 · KH Assignments"
+    data-name="CapacityTracking"
+    data-desc="Aggregate sức chứa thực tế của DC — trigger cập nhật CapacityLog (D4) mỗi khi assignment thay đổi."
+    data-fields="dcId:FK|currentPrimaryKHCount:Số KH CC đang phụ trách|currentACKHCount:Số KH AC đang giám sát|capacityUtilizationPct:% so với SOA cap"
+    data-rel="→ CapacityLog (D4) update · Dùng bởi NAC Engine routing">
+    <div class="entity-name">CapacityTracking</div>
+    <div class="entity-sub">primaryKH · utilization → CapacityLog</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('TrackTransitionLog')"
+    data-domain="D7 · KH Assignments"
+    data-name="TrackTransitionLog"
+    data-desc="Ghi nhận khi KH chuyển Investment Track (VNDTrade→VNDSIP→VNDWealth). Triggered bởi CRS Engine khi phát hiện KH đủ điều kiện upgrade. DC đang serve KH lúc chuyển được ghi nhận để tính trailing commission."
+    data-fields="customerId:FK → CMS|fromTrack:VNDTrade / VNDSIP / VNDWealth|toTrack:VNDTrade / VNDSIP / VNDWealth|triggeredBy:CRS_ENGINE / MANUAL_DC / MANUAL_MANAGER|dcIdAtTransition:DC đang serve KH lúc chuyển (snapshot)|transitionDate:Ngày hiệu lực|trailingCommissionDays:Số ngày DC cũ được hưởng trailing (thường 90 ngày)|newDcAssigned:DC mới sau chuyển track"
+    data-rel="← CRS Engine (trigger) · → KHAssignment (update) · → PerformanceRecord (trailing commission D6)">
+    <div class="nbox"><div class="entity-name">TrackTransitionLog</div><div class="entity-sub"><span class="hl">CRS Engine trigger</span> · <span class="hl">trailing commission</span></div></div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('CadenceLog')"
+    data-domain="D7 · KH Assignments"
+    data-name="CadenceLog (Nhịp tương tác DC–KH)"
+    data-desc="Nhật ký mỗi lần DC tiếp xúc KH. Cadence = nhịp định kỳ (gọi hàng tuần, gặp hàng tháng, review hàng quý). DC phải log đề xuất sản phẩm vào đây TRƯỚC khi giao dịch xảy ra — nếu log sau thì timestamp sẽ lộ, hệ thống tự flag là gian lận."
+    data-fields="interactionType:CALL / MEETING / EMAIL / ESB_ACTION / REVIEW / COACHING|channel:PHONE / IN_PERSON / APP / EMAIL / VIDEO|cadenceType:WEEKLY_CHECK / MONTHLY_REVIEW / QUARTERLY_PORTFOLIO / LIFE_EVENT / AD_HOC|gtmStage:ACQUIRE / NURTURE / ENGAGE / RETAIN (null nếu là VCO routine)|recommendation:Sản phẩm DC đề xuất — phải log TRƯỚC giao dịch (timestamp enforced)|topicSummary:Tóm tắt nội dung|loggedAt:Timestamp ESB (immutable)"
+    data-rel="← ESB (nguồn log) · → PerformanceRecord (D6) · Suitability audit chain">
+    <div class="entity-name">CadenceLog</div>
+    <div class="entity-sub">touchpoint · <span class="hl">recommendation</span> · <span class="hl">ESB log</span></div>
+  </div>
+</div>
+
+<!-- D8: Training + L-OD -->
+<div class="domain d8" style="left:370px;top:820px;width:290px" id="dom8" onclick="showDom(8, event)" style="cursor:pointer">
+  <div class="domain-title">
+    <span class="domain-num" onclick="showDom(8)" style="cursor:pointer;user-select:none;white-space:nowrap;display:inline-block;" title="Click để xem Domain 8">D8&thinsp;ℹ</span>
+    Training + L-OD<div style="font-size:9px;font-weight:500;color:#9ca3af;margin-top:2px;font-style:normal;">← ESB · <i>HR System</i></div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('TrainingRecord')"
+    data-domain="D8 · Training + L-OD"
+    data-name="TrainingRecord"
+    data-desc="Lịch sử học tập của DC: tham gia khóa nào, điểm kiểm tra ra sao. Dùng để tính điểm ICM (chuyên môn) và mở quyền đào tạo người khác (SOA-L). Không có bằng chứng học tập = khó thăng Band D."
+    data-fields="trainingType:INTERNAL / EXTERNAL / SELF_STUDY / CERT_PREP|topicArea:Kỹ năng/sản phẩm được học|completionStatus:ENROLLED / COMPLETED / FAILED|assessmentScore:Điểm kiểm tra (0–100)|completedAt:Ngày hoàn thành"
+    data-rel="→ ICM_DC scoring (D3) · → SOA-L expansion (D4)">
+    <div class="entity-name">TrainingRecord</div>
+    <div class="entity-sub">trainingType · assessmentScore → ICM</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('MentorRelationship')"
+    data-domain="D8 · Training + L-OD"
+    data-name="MentorRelationship"
+    data-desc="Quan hệ sư phụ–đệ tử (D3+ DC mới được mentor DC junior). Là bằng chứng SOA-L và BMI-Nếp."
+    data-fields="mentorDcId:DC cấp cao (D3+)|menteeDcId:DC được kèm|startDate:Ngày bắt đầu|meetingCadence:WEEKLY / BIWEEKLY|framework:SBI_R|activeStatus:boolean"
+    data-rel="→ SOA-L evidence · → BMI_NEP evidence (D3)">
+    <div class="entity-name">MentorRelationship</div>
+    <div class="entity-sub">mentor D3+ · SBI-R · SOA-L evidence</div>
+  </div>
+  <div class="entity" onclick="event.stopPropagation(); showPopup('LearningEvent')"
+    data-domain="D8 · Training + L-OD"
+    data-name="LearningEvent"
+    data-desc="Sự kiện học tập bất kỳ — bao gồm cả coaching session, workshop, case study review. Multi-type."
+    data-fields="eventType:COACHING / WORKSHOP / CASE_STUDY / PEER_SHARE|evidenceCapture:Ghi chú / Recording / Test result|linkedToEvidence:FK → DEPTHEvidence (D3)|conductedAt:Timestamp"
+    data-rel="→ DEPTHEvidence (D3) · ← ESB log">
+    <div class="entity-name">LearningEvent</div>
+    <div class="entity-sub">eventType · → DEPTHEvidence</div>
+  </div>
+</div>
+
+<!-- External: TXM -->
+<div class="ext" style="left:1020px;top:200px;width:200px" id="ext-txm">
+  <div class="ext-title">⚡ TXM</div>
+  <div class="ext-sub">Transaction Master<br>Query DCM pre-trade<br>Feed DCM post-trade</div>
+</div>
+
+<!-- External: ESB -->
+<div class="ext" style="left:1020px;top:450px;width:200px" id="ext-esb">
+  <div class="ext-title">📋 ESB</div>
+  <div class="ext-sub">Employee Scorecard Board<br>Log hành vi DC<br>Source of truth KPI</div>
+</div>
+
+<!-- External: CMS -->
+<div class="ext" style="left:1020px;top:680px;width:200px" id="ext-cms">
+  <div class="ext-title">👤 CMS</div>
+  <div class="ext-sub">Customer Master Stream<br>KH profile · NRE<br>Suitability</div>
+</div>
+
+<!-- External: NAC -->
+<div class="ext" style="left:1020px;top:880px;width:200px" id="ext-nac">
+  <div class="ext-title">🔔 NAC Engine</div>
+  <div class="ext-sub">Next Action Care<br>Query CapacityLog<br>Route AC assignment</div>
+</div>
+
+<div class="ext" style="left:1020px;top:1050px;width:200px" id="ext-crs">
+  <div class="ext-title">🔄 CRS Engine</div>
+  <div class="ext-sub">Cross-Track Detection<br>KH upgrade VNDTrade→VNDSIP→VNDWealth<br>Trigger TrackTransitionLog</div>
+</div>
+
+</div>
+</div>
+
+<!-- POPUP -->
+<div id="popup">
+  <button class="p-close" onclick="closePopup()">✕</button>
+  <div id="p-domain" class="p-domain"></div>
+  <div id="p-name" class="p-name"></div>
+  <div id="p-desc" class="p-desc"></div>
+  <div class="p-fields-lbl">📦 Fields</div>
+  <div id="p-fields"></div>
+  <div id="p-rel" class="p-rel"></div>
+</div>
+
+<script>
+// PAN + ZOOM
+let scale=0.55, px=20, py=20, drag=false, ox, oy;
+const world=document.getElementById('world'), canvas=document.getElementById('canvas');
+function applyT(){ world.style.transform=`translate(${px}px,${py}px) scale(${scale})`; }
+applyT();
+canvas.addEventListener('mousedown',e=>{ if(e.target.closest('.entity')||e.target.closest('#popup')||e.target.closest('.domain')||e.target.closest('#dom-popup')) return; drag=true; ox=e.clientX-px; oy=e.clientY-py; canvas.classList.add('drag'); });
+window.addEventListener('mousemove',e=>{ if(!drag) return; px=e.clientX-ox; py=e.clientY-oy; applyT(); });
+window.addEventListener('mouseup',()=>{ drag=false; canvas.classList.remove('drag'); });
+canvas.addEventListener('wheel',e=>{ e.preventDefault(); scale=Math.min(2,Math.max(0.2,scale*(e.deltaY>0?0.9:1.1))); applyT(); },{passive:false});
+function resetView(){ scale=0.55; px=20; py=20; applyT(); }
+window.addEventListener('keydown',e=>{ if(e.key==='Escape') closePopup(); });
+
+// POPUP
+function showPopup(id){
+  const el=document.querySelector(`[data-name="${id}"]`);
+  if(!el) return;
+  document.getElementById('p-domain').textContent=el.dataset.domain||'';
+  document.getElementById('p-name').textContent=el.dataset.name||'';
+  document.getElementById('p-desc').textContent=el.dataset.desc||'';
+  const fields=(el.dataset.fields||'').split('|').map(f=>{
+    const [name,...rest]=f.split(':');
+    return `<div class="p-field"><code>${name}</code><span>${rest.join(':')}</span></div>`;
+  }).join('');
+  document.getElementById('p-fields').innerHTML=fields;
+  const rel=el.dataset.rel||'';
+  document.getElementById('p-rel').innerHTML=rel?`<strong>Liên kết:</strong> ${rel}`:'';
+  document.getElementById('popup').style.display='block';
+}
+function closePopup(){ document.getElementById('popup').style.display='none'; }
+canvas.addEventListener('click',e=>{ if(!e.target.closest('#popup')&&!e.target.closest('.entity')) closePopup(); });
+
+// ARROWS
+const svg=document.getElementById('arrows');
+function mkArrow(id,col){
+  const defs=svg.querySelector('defs')||svg.appendChild(document.createElementNS('http://www.w3.org/2000/svg','defs'));
+  const m=document.createElementNS('http://www.w3.org/2000/svg','marker');
+  m.setAttribute('id',id); m.setAttribute('markerWidth','7'); m.setAttribute('markerHeight','5');
+  m.setAttribute('refX','6'); m.setAttribute('refY','2.5'); m.setAttribute('orient','auto');
+  const p=document.createElementNS('http://www.w3.org/2000/svg','polygon');
+  p.setAttribute('points','0 0, 7 2.5, 0 5'); p.setAttribute('fill',col);
+  m.appendChild(p); defs.appendChild(m);
+}
+function arrow(x1,y1,x2,y2,col,dash,lbl,lox=0,loy=0){
+  mkArrow('a'+col.replace('#',''),col);
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  const dx=x2-x1, dy=y2-y1;
+  // Dùng straight line thay vì bezier để label không bị lạc
+  path.setAttribute('d',`M${x1},${y1} L${x2},${y2}`);
+  path.setAttribute('fill','none'); path.setAttribute('stroke',col);
+  path.setAttribute('stroke-width','1.5');
+  if(dash) path.setAttribute('stroke-dasharray','5,4');
+  path.setAttribute('marker-end',`url(#a${col.replace('#','')})`);
+  path.setAttribute('opacity','0.7');
+  svg.appendChild(path);
+  if(lbl){
+    const mx=(x1+x2)/2+lox, my=(y1+y2)/2+loy-6;
+    const bg=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    bg.setAttribute('x',mx-2); bg.setAttribute('y',my-9);
+    bg.setAttribute('width',lbl.length*5.5+6); bg.setAttribute('height',13);
+    bg.setAttribute('fill','#fff'); bg.setAttribute('opacity','0.85');
+    bg.setAttribute('rx','3'); svg.appendChild(bg);
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',mx); t.setAttribute('y',my);
+    t.setAttribute('font-size','9'); t.setAttribute('fill',col);
+    t.setAttribute('text-anchor','middle'); t.setAttribute('font-weight','600');
+    t.textContent=lbl; svg.appendChild(t);
+  }
+}
+
+window.addEventListener('load',()=>{
+  // D1 → D2
+  arrow(320,180, 360,180, '#f59e0b', false, '');
+  // D1 → D3
+  arrow(180,300, 180,430, '#f59e0b', false, '');
+  // D2 → D4
+  arrow(505,300, 505,430, '#3b82f6', false, '');
+  // D3 → D4
+  arrow(330,540, 370,540, '#16a34a', false, 'DEPTH→SOA');
+  // D4 → D7
+  arrow(515,650, 185,820, '#a855f7', true, 'capacity', -60, 0);
+  // D5 → D3
+  arrow(835,240, 330,490, '#ea580c', true, 'cert→ICM', -80, 0);
+  // D6 ← TXM
+  arrow(1020,230, 980,390, '#ef4444', true, 'post-trade', 30, 0);
+  // D6 → D3
+  arrow(700,420, 330,520, '#ef4444', true, 'NPS→BMI');
+  // D7 → CMS
+  arrow(330,920, 1020,720, '#0d9488', true, 'customerId', 0, -20);
+  // D8 → D3
+  arrow(515,820, 185,650, '#6366f1', true, '→evidence');
+  // TXM → D4
+  arrow(1020,260, 660,480, '#94a3b8', true, 'check SOA');
+  // ESB → D6
+  arrow(1020,490, 980,450, '#94a3b8', false, 'log→KPI');
+  // NAC → D4/D7
+  arrow(1020,920, 660,600, '#94a3b8', true, 'query cap', 60, 0);
+  // CRS → D7 TrackTransitionLog
+  arrow(1020,1090, 330,960, '#94a3b8', true, 'track upgrade', 80, -10);
+  // 1. D3→D7: qualLevel → assign KH phù hợp (vòng 1)
+  arrow(185,650, 185,820, '#16a34a', true, 'qualLevel→assign', 50, 0);
+  // 2. D7→ESB: CadenceLog → log hành vi (vòng 2)
+  arrow(330,950, 1020,490, '#0d9488', true, 'cadence→ESB', 0, -30);
+  // 3. D6→D3: performance → DEPTH evidence (vòng 2 khép kín)
+  arrow(700,460, 330,560, '#ef4444', true, 'perf→evidence', 0, 20);
+  // 4. D2→D7: role → KH assignment type (vòng điều phối)
+  arrow(505,300, 185,820, '#3b82f6', true, 'role→assign', -60, 0);
+});
+
+// ── DOMAIN POPUP DATA ──
+const DOM_INFO = {
+  1: {
+    color:'#f59e0b', badge:'D1 · DC Profile',
+    title:'Hồ sơ gốc của DC',
+    purpose:'Trả lời câu hỏi đơn giản nhất: <b>"DC này là ai?"</b> Đây là nơi đầu tiên hệ thống ghi nhận một nhân viên DC — tên tuổi, mã nhân viên, chi nhánh, trạng thái hiện tại.',
+    stores:'Họ tên, mã nhân viên, ngày sinh, chi nhánh, trạng thái (đang làm / nghỉ phép / đã nghỉ), email, SĐT. Kèm nhật ký lịch sử mỗi lần thay đổi lớn (đổi vị trí, chuyển chi nhánh) — không được xóa, lưu 10 năm.',
+    why:'Mọi domain khác đều cần biết "đây là DC nào" trước khi làm gì. <em>D1 là nền tảng định danh</em> — không có D1 thì không gán được role, không tính được lương, không assign được KH.',
+    links:'→ D2 (gán vị trí cho DC này) · → D3 (đo năng lực DC này) · → TXM (snapshot khi giao dịch)'
+  },
+  2: {
+    color:'#3b82f6', badge:'D2 · Role Assignment',
+    title:'DC đang làm vị trí gì?',
+    purpose:'"Thẻ căn cước nghề nghiệp" hiện tại của DC — đang làm role gì, thuộc đội nào, báo cáo cho ai, đang theo trục GTM hay VCO.',
+    stores:'Role hiện tại (CA/CSA/WA/AE/BM...), Sales Unit, quản lý trực tiếp (SU), sơ đồ báo cáo toàn tổ chức, lịch sử mỗi lần đổi vị trí kèm lý do và Band D tại thời điểm đó.',
+    why:'Hệ thống cần biết DC đang làm role gì để check quyền hạn (SOA), routing KH đúng người, và tính đúng mô hình lương (GTM hay VCO). <em>Đổi vị trí → D2 cập nhật, lịch sử cũ không mất.</em>',
+    links:'← D1 (DC này là ai) · → D4 (role quyết định SOA) · → D7 (phân công KH theo role)'
+  },
+  3: {
+    color:'#16a34a', badge:'D3 · Capability · Team-DEPTH',
+    title:'DC này giỏi đến đâu?',
+    purpose:'"Bảng điểm năng lực" — đo 2 chiều: BMI (con người — hành xử có kỷ luật không, thang M1→M5) và ICM (chuyên môn — biết làm gì, thang L1→L5). Kết hợp lại → Band D tổng thể (D1→D5).',
+    stores:'Band D hiện tại, điểm BMI (M1→M5), điểm ICM (L1→L5, tính MIN của SC và PSC), Qual Level cho từng function (CC/AC/PC), toàn bộ bằng chứng từ nhiều nguồn (peer 360, coaching log, NPS, chứng chỉ...), tiến độ 4 La Bàn kỹ năng.',
+    why:'<em>Band D quyết định DC được làm gì (SOA mở đến đâu)</em>, được serve KH nào, và có thể fork sang track nào. D3 là <b>"động cơ"</b> của toàn bộ hệ thống phát triển DC.',
+    links:'→ D4 (Band D → mở SOA) · ← D6 (NPS/audit → bằng chứng BMI) · ← D8 (training → ICM evidence)'
+  },
+  4: {
+    color:'#a855f7', badge:'D4 · SOA-FCPL · Authority',
+    title:'"Giấy phép hành nghề" của DC',
+    purpose:'Quy định cụ thể DC được làm gì và đến đâu: F (Financial — xử lý tối đa bao nhiêu tiền), C (Client — serve phân khúc KH nào), P (Product — tư vấn sản phẩm gì), L (Learning — được đào tạo ai).',
+    stores:'Hạn mức giao dịch tối đa, phân khúc KH (Mass/Affluent/HNW/Institutional), sản phẩm được tư vấn (từ single đến cross-foundation), quyền đào tạo (L1-L5). Kèm lịch sử mỗi lần SOA mở rộng và capacity thực tế đang dùng (số KH đang ôm, AUM hiện tại).',
+    why:'Mỗi khi KH muốn giao dịch, <em>TXM query D4 trong 50ms</em> để check DC có đủ quyền không. <b>Vượt giới hạn → bị chặn ngay, DC không nhận hoa hồng.</b> SOA chỉ mở rộng khi có đủ bằng chứng DEPTH — không dựa vào doanh số.',
+    links:'← D3 (Band D → expand SOA) · → TXM (pre-trade check G2/G3) · ← D7 (capacity update real-time)'
+  },
+  5: {
+    color:'#ea580c', badge:'D5 · Certifications',
+    title:'DC có bằng cấp gì?',
+    purpose:'Lưu toàn bộ chứng chỉ chuyên môn và pháp lý của DC — từ chứng chỉ nội bộ đến CFA, CFP, chứng chỉ môi giới. Mỗi cert mở ra quyền tư vấn thêm sản phẩm nhất định.',
+    stores:'Loại chứng chỉ (CFA/CFP/CMT/chứng chỉ MG/internal...), ngày đạt, ngày hết hạn, sản phẩm nào được mở thêm sau cert này, điều kiện prerequisite cần có trước khi thi.',
+    why:'Không có cert phù hợp → không được tư vấn sản phẩm phức tạp. Cert cũng là input bắt buộc cho ICM scoring. Hệ thống tự check cert còn hạn không khi DC muốn tư vấn sản phẩm yêu cầu cert.',
+    links:'→ D3 (cert → ICM score) · → D4 (cert → SOA-P expansion)'
+  },
+  6: {
+    color:'#ef4444', badge:'D6 · Performance',
+    title:'DC làm tốt đến đâu? Tính lương thế nào?',
+    purpose:'"Bảng tổng kết kết quả" theo kỳ — dùng để tính lương, thưởng, và làm bằng chứng xét thăng Band D. Dữ liệu đổ vào từ 2 nguồn: TXM (giao dịch) và ESB (hành vi log).',
+    stores:'KPI theo kỳ (tháng/quý/năm), điểm Quality Gate G4 (NPS × Audit × Suitability × SOA — nhân nhau, thiếu 1 mất hết), lương tính được, NPS trung bình, kết quả audit (có lỗi Major không → coef = 0).',
+    why:'Đây là nơi <b>"quyết định tiền"</b>. DC phải pass đủ 4 tiêu chí G4 mới nhận hoa hồng đầy đủ. <em>Lỗi Major trong audit → coef nhân 0 → mất toàn bộ HH kỳ đó</em> dù doanh số cao. NPS cũng quay ngược thành bằng chứng BMI.',
+    links:'← TXM (post-trade feed doanh thu) · ← ESB (behavior log → KPI) · → D3 (NPS → bằng chứng DEPTH)'
+  },
+  7: {
+    color:'#0d9488', badge:'D7 · KH Assignments',
+    title:'DC nào đang chăm KH nào?',
+    purpose:'"Bảng điều phối" — ghi nhận chính xác cặp DC–KH, vai trò trong cặp đó (CC chính / AC giám sát / PC tư vấn chuyên sâu), và nhật ký mọi lần DC tiếp xúc KH.',
+    stores:'Cặp DC–KH, role trong cặp (CC/AC/PC), gói dịch vụ (DA/DCA/DSA), capacity đang dùng (bao nhiêu KH, AUM), nhật ký touchpoint (CadenceLog — phải log TRƯỚC giao dịch, log sau = bị flag gian lận).',
+    why:'<em>Quy tắc cứng: 1 KH có đúng 1 CC + tối đa 1 AC + tối đa 1 PC.</em> AC phải từ đơn vị khác CC (tránh xung đột lợi ích). <b>Vi phạm → bị chặn.</b> NAC Engine nhìn vào đây để routing KH phù hợp.',
+    links:'← D2 (role → được assign KH loại nào) · ← D4 (capacity check trước khi assign thêm) · → CMS (KH profile) · → NAC Engine'
+  },
+  8: {
+    color:'#6366f1', badge:'D8 · Training + L-OD',
+    title:'DC đang học gì, dạy ai?',
+    purpose:'Lưu lịch sử học tập và quan hệ mentor — bằng chứng để tính ICM (chuyên môn) và mở quyền đào tạo người khác (SOA-L). DC D3+ có thêm trách nhiệm mentor DC junior.',
+    stores:'Các khóa học đã tham gia (loại, điểm kiểm tra, hoàn thành chưa), quan hệ sư phụ–đệ tử (mentor D3+ với DC mới, framework SBI-R), sự kiện học tập (workshop, case study, coaching session).',
+    why:'<em>Không học = không có bằng chứng ICM = khó thăng Band D.</em> DC D5 chỉ đạt được khi <b>mentor được người khác lên D3+</b> — không có "siêu sao đơn độc". D8 là bằng chứng cho cả ICM lẫn SOA-L.',
+    links:'→ D3 (training → ICM evidence) · → D4 (SOA-L expansion khi đủ điều kiện dạy)'
+  }
+};
+
+function showDom(n, event){ if(event && event.target.closest('.entity')) return;
+  const d = DOM_INFO[n];
+  if(!d) return;
+  const p = document.getElementById('dom-popup');
+  const badge = document.getElementById('dp-badge');
+  badge.textContent = d.badge;
+  badge.style.background = d.color + '22';
+  badge.style.color = d.color;
+  badge.style.border = '1.5px solid ' + d.color;
+  document.getElementById('dp-title').textContent = d.title;
+  document.getElementById('dp-purpose').innerHTML = d.purpose;
+  document.getElementById('dp-stores').innerHTML = d.stores;
+  document.getElementById('dp-why').innerHTML = d.why;
+  document.getElementById('dp-links').innerHTML = d.links;
+  p.style.display = 'block';
+}
+
+// Close domain popup khi click ngoài
+document.addEventListener('click', function(e){
+  const p = document.getElementById('dom-popup');
+  if(p.style.display==='block' && !e.target.closest('#dom-popup') && !e.target.closest('.domain')){
+    p.style.display='none';
+  }
+});
+
+</script>
+
+<div id="dom-popup" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;border:2px solid #e5e7eb;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,0.18);width:440px;max-height:80vh;overflow-y:auto;z-index:9999;padding:22px 24px 20px;font-family:'Segoe UI',Arial,sans-serif;">
+  <button onclick="document.getElementById('dom-popup').style.display='none'" style="position:absolute;top:14px;right:16px;background:none;border:none;font-size:22px;cursor:pointer;color:#9ca3af;line-height:1;">✕</button>
+  <div id="dp-badge" style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;padding:3px 10px;border-radius:20px;margin-bottom:8px;"></div>
+  <div id="dp-title" style="font-size:18px;font-weight:800;color:#111827;margin-bottom:16px;line-height:1.3;"></div>
+  <div style="margin-bottom:13px;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#9ca3af;margin-bottom:5px;">🎯 Mục đích</div><div id="dp-purpose" style="font-size:13px;color:#374151;line-height:1.8;"></div></div>
+  <div style="margin-bottom:13px;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#9ca3af;margin-bottom:5px;">📦 Lưu những gì</div><div id="dp-stores" style="font-size:13px;color:#374151;line-height:1.8;"></div></div>
+  <div style="margin-bottom:13px;"><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#9ca3af;margin-bottom:5px;">💡 Tại sao cần</div><div id="dp-why" style="font-size:13px;color:#374151;line-height:1.8;"></div></div>
+  <div><div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#9ca3af;margin-bottom:5px;">🔗 Liên kết với</div><div id="dp-links" style="font-size:12px;color:#2563eb;background:#eff6ff;border-radius:8px;padding:8px 12px;line-height:1.8;"></div></div>
+</div>
+
+<div id="flywheel-note" style="
+  position:fixed; bottom:0; left:0; right:0; z-index:200;
+  background:#1e293b; color:#e2e8f0;
+  font-family:'Segoe UI',Arial,sans-serif;
+  font-size:11.5px; line-height:1.8;
+  padding:8px 16px;
+  display:flex; gap:20px; align-items:center;
+  border-top:2px solid #334155;
+">
+  <div style="flex-shrink:0;font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#64748b;white-space:nowrap;">3 Vòng lặp</div>
+  <div style="flex:1.2;">
+    <span style="color:#4ade80;font-weight:700;">① Giỏi hơn → Làm được nhiều hơn</span>
+    <span style="color:#94a3b8;"> — Học (D8) → Band D lên (D3) → SOA mở (D4) → KH tốt hơn (D7) → NPS tốt → Band D lên tiếp</span>
+  </div>
+  <div style="flex:1.2;">
+    <span style="color:#f87171;font-weight:700;">② Làm đúng → Được trả tiền</span>
+    <span style="color:#94a3b8;"> — Log ESB (D7) → D6 tổng kết → G4: NPS+Audit+Suitability+SOA đủ cả 4 → nhận hoa hồng</span>
+  </div>
+  <div style="flex:1.2;">
+    <span style="color:#60a5fa;font-weight:700;">③ KH lớn lên → DC theo kịp</span>
+    <span style="color:#94a3b8;"> — CRS detect upgrade (D7) → check Band D (D3) → assign DC đủ năng lực → trailing 90 ngày</span>
+  </div>
+  <div style="width:1px;background:#334155;flex-shrink:0;align-self:stretch;margin:0 4px;"></div>
+  <div style="flex-shrink:0;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#64748b;white-space:nowrap;">Triển khai</div>
+  <div style="flex:1;font-size:10.5px;line-height:2;">
+    <div><span style="color:#fbbf24;font-weight:700;">P1 · D1+D2+D5</span> <span style="color:#cbd5e1;">(Nền móng — data tĩnh, lấy từ HR, không phụ thuộc gì)</span></div>
+    <div><span style="color:#fb923c;font-weight:700;">P2 · D3+D4</span> <span style="color:#cbd5e1;">(Năng lực+Quyền hạn — phải có P1 mới biết DC là ai để chấm điểm)</span></div>
+    <div><span style="color:#a78bfa;font-weight:700;">P3 · D7+ESB</span> <span style="color:#cbd5e1;">(Vận hành KH — phải có D4 mới biết DC được giao KH nào)</span></div>
+    <div><span style="color:#34d399;font-weight:700;">P4 · D6+D8</span> <span style="color:#cbd5e1;">(Đo lường+Học — cần D7 có data thực mới tính được KPI và hoa hồng)</span></div>
+    <div><span style="color:#94a3b8;font-weight:700;">P5 · NAC+CRS</span> <span style="color:#cbd5e1;">(Intelligence — cần D6+D7 đủ data lớn mới detect được tín hiệu)</span></div>
+  </div>
+  <div id="dep-map" style="display:none;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:#fff;border:1.5px solid #e0e0e0;border-radius:14px;
+  box-shadow:0 12px 40px rgba(0,0,0,0.18);width:520px;max-height:85vh;overflow-y:auto;
+  z-index:9999;padding:22px 24px 20px;font-family:'Segoe UI',Arial,sans-serif;">
+  <button onclick="document.getElementById('dep-map').style.display='none'" style="position:absolute;top:14px;right:16px;background:none;border:none;font-size:22px;cursor:pointer;color:#9ca3af;">✕</button>
+  <div style="font-size:10px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:#9ca3af;margin-bottom:4px;">DCM Architecture</div>
+  <div style="font-size:18px;font-weight:800;color:#111827;margin-bottom:4px;">8 Domain — Phụ thuộc & Nguồn dữ liệu</div>
+  <div style="font-size:12px;color:#6b7280;margin-bottom:16px;">Domain = nhóm dữ liệu theo mục đích, KHÔNG phải Data Mart. Data Mart là kho tổng hợp để phân tích — Domain là nơi lưu trữ vận hành (operational store).</div>
+  <table style="width:100%;border-collapse:collapse;font-size:12px;">
+    <thead>
+      <tr style="background:#f8fafc;border-bottom:2px solid #e5e7eb;">
+        <th style="text-align:left;padding:8px 10px;color:#374151;font-size:11px;">Domain</th>
+        <th style="text-align:left;padding:8px 10px;color:#374151;font-size:11px;">Phụ thuộc vào</th>
+        <th style="text-align:left;padding:8px 10px;color:#374151;font-size:11px;">Nguồn dữ liệu</th>
+        <th style="text-align:left;padding:8px 10px;color:#374151;font-size:11px;">Phase</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom:1px solid #f3f4f6;">
+        <td style="padding:8px 10px;"><span style="color:#d97706;font-weight:700;">D1 · Profile</span></td>
+        <td style="padding:8px 10px;color:#6b7280;">—</td>
+        <td style="padding:8px 10px;color:#6b7280;"><i>HR System</i></td>
+        <td style="padding:8px 10px;"><span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:20px;font-weight:700;font-size:10px;">P1</span></td>
+      </tr>
+      <tr style="border-bottom:1px solid #f3f4f6;background:#fafafa;">
+        <td style="padding:8px 10px;"><span style="color:#2563eb;font-weight:700;">D2 · Role</span></td>
+        <td style="padding:8px 10px;color:#6b7280;">D1</td>
+        <td style="padding:8px 10px;color:#6b7280;"><i>HR System</i> · ESB</td>
+        <td style="padding:8px 10px;"><span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:20px;font-weight:700;font-size:10px;">P1</span></td>
+      </tr>
+      <tr style="border-bottom:1px solid #f3f4f6;">
+        <td style="padding:8px 10px;"><span style="color:#ea580c;font-weight:700;">D5 · Certs</span></td>
+        <td style="padding:8px 10px;color:#6b7280;">D1</td>
+        <td style="padding:8px 10px;color:#6b7280;"><i>HR System</i></td>
+        <td style="padding:8px 10px;"><span style="background:#fef3c7;color:#92400e;padding:2px 8px;border-radius:20px;font-weight:700;font-size:10px;">P1</span></td>
+      </tr>
+      <tr style="border-bottom:1px solid #f3f4f6;background:#fafafa;">
+        <td style="padding:8px 10px;"><span style="color:#16a34a;font-weight:700;">D3 · DEPTH</span></td>
+        <td style="padding:8px 10px;color:#6b7280;">D1 · D5 · D8 · ESB</td>
+        <td style="padding:8px 10px;color:#6b7280;">ESB · <i>DEPTH Engine</i></td>
+        <td style="padding:8px 10px;"><span style="background:#ffedd5;color:#c2410c;padding:2px 8px;border-radius:20px;font-weight:700;font-size:10px;">P2</span></td>
+      </tr>
+      <tr style="border-bottom:1px solid #f3f4f6;">
+        <td style="padding:8px 10px;"><span style="color:#a855f7;font-weight:700;">D4 · SOA</span></td>
+        <td style="padding:8px 10px;color:#6b7280;"><b>D3</b> — khi Band D tăng, hệ thống tự động mở rộng giới hạn SOA tương ứng</td>
+        <td style="padding:8px 10px;color:#6b7280;">DCM auto-calc</td>
+        <td style="padding:8px 10px;"><span style="background:#ffedd5;color:#c2410c;padding:2px 8px;border-radius:20px;font-weight:700;font-size:10px;">P2</span></td>
+      </tr>
+      <tr style="border-bottom:1px solid #f3f4f6;background:#fafafa;">
+        <td style="padding:8px 10px;"><span style="color:#0d9488;font-weight:700;">D7 · KH Assign</span></td>
+        <td style="padding:8px 10px;color:#6b7280;"><b>D2 · D4</b> · CMS</td>
+        <td style="padding:8px 10px;color:#6b7280;">DCM · <i>NAC Engine</i> · <i>CRS Engine</i></td>
+        <td style="padding:8px 10px;"><span style="background:#ede9fe;color:#6d28d9;padding:2px 8px;border-radius:20px;font-weight:700;font-size:10px;">P3</span></td>
+      </tr>
+      <tr style="border-bottom:1px solid #f3f4f6;">
+        <td style="padding:8px 10px;"><span style="color:#6366f1;font-weight:700;">D8 · Training</span></td>
+        <td style="padding:8px 10px;color:#6b7280;">D1 · D2</td>
+        <td style="padding:8px 10px;color:#6b7280;">ESB · <i>HR System</i></td>
+        <td style="padding:8px 10px;"><span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:20px;font-weight:700;font-size:10px;">P4</span></td>
+      </tr>
+      <tr style="background:#fafafa;">
+        <td style="padding:8px 10px;"><span style="color:#ef4444;font-weight:700;">D6 · Performance</span></td>
+        <td style="padding:8px 10px;color:#6b7280;"><b>D7 · D3</b> · TXM · ESB</td>
+        <td style="padding:8px 10px;color:#6b7280;">TXM · ESB</td>
+        <td style="padding:8px 10px;"><span style="background:#dcfce7;color:#15803d;padding:2px 8px;border-radius:20px;font-weight:700;font-size:10px;">P4</span></td>
+      </tr>
+    </tbody>
+  </table>
+  <div style="margin-top:16px;padding:12px;background:#f8fafc;border-radius:8px;font-size:11.5px;color:#374151;line-height:1.8;">
+    <b>Domain ≠ Data Mart.</b> Domain là nơi lưu trữ vận hành — data sống ở đây, được update real-time. Data Mart là kho tổng hợp dùng để phân tích, báo cáo — thường được build <i>từ</i> các Domain này sau khi hệ thống ổn định.<br>
+    <span style="color:#9ca3af;">Source in nghiêng = hệ thống độc lập bên ngoài DCM.</span>
+  </div>
+</div>
+<button onclick="document.getElementById('flywheel-note').style.display='none'"
+    style="flex-shrink:0;background:none;border:none;color:#475569;font-size:18px;cursor:pointer;padding:0 4px;line-height:1;">✕</button>
+</div>
+</body>
+</html>
